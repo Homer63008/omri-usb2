@@ -57,11 +57,23 @@ jobs:
 
       - name: Installer SDK / NDK
         run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            "platforms;android-29" "build-tools;29.0.3" "ndk;21.4.7075529" "cmake;3.10.2.4988404"
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platforms;android-29" "build-tools;29.0.3" \
+                  "ndk;21.4.7075529" "cmake;3.10.2.4988404"
+          # Indique explicitement le SDK et le NDK a Gradle (vieux plugin Android)
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          echo "ndk.dir=$ANDROID_HOME/ndk/21.4.7075529" >> local.properties
+          echo "=== NDK installes ==="
+          ls "$ANDROID_HOME/ndk"
+          echo "=== reglages NDK/SDK demandes par le projet ==="
+          grep -rn -i -E "ndkVersion|ndk\.dir|ndk-build|cmake|compileSdk|buildTools|abiFilters" \
+            --include=*.gradle --include=*.properties . || true
 
       - name: Compiler l'AAR
+        env:
+          ANDROID_NDK_HOME: /usr/local/lib/android/sdk/ndk/21.4.7075529
+          ANDROID_NDK_ROOT: /usr/local/lib/android/sdk/ndk/21.4.7075529
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease --stacktrace --no-daemon
@@ -70,3 +82,4 @@ jobs:
         with:
           name: omri-usb-aar
           path: '**/build/outputs/aar/*.aar'
+
