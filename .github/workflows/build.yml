@@ -1,0 +1,30 @@
+# A placer dans votre FORK de hradio/omri-usb :
+#   .github/workflows/build.yml
+# Puis : onglet "Actions" > "build-omri-usb" > "Run workflow".
+# Le resultat (fichier .aar) se telecharge dans "Artifacts".
+# Les versions SDK/NDK ci-dessous sont a ajuster selon omriusb/build.gradle
+# (cherchez compileSdkVersion, buildToolsVersion et ndkVersion).
+name: build-omri-usb
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '11'
+      - name: Installer SDK / NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-29" "build-tools;29.0.3" "ndk;21.4.7075529" "cmake;3.10.2.4988404"
+      - name: Compiler l'AAR
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: omri-usb-aar
+          path: '**/build/outputs/aar/*.aar'
