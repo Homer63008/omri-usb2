@@ -2,8 +2,6 @@
 #   .github/workflows/build.yml
 # Puis : onglet "Actions" > "build-omri-usb" > "Run workflow".
 # Le resultat (fichier .aar) se telecharge dans "Artifacts".
-# Les versions SDK/NDK ci-dessous sont a ajuster selon omriusb/build.gradle
-# (cherchez compileSdkVersion, buildToolsVersion et ndkVersion).
 name: build-omri-usb
 on: workflow_dispatch
 jobs:
@@ -15,15 +13,59 @@ jobs:
         with:
           distribution: temurin
           java-version: '11'
+
+      - name: Retirer la publication JFrog/Bintray (JCenter est ferme)
+        run: |
+          python3 - <<'PY'
+          import glob, re
+
+          def strip_blocks(text, names):
+              # supprime les blocs "nom { ... }" (accolades equilibrees)
+              for name in names:
+                  while True:
+                      m = re.search(r'(?m)^[ \t]*' + name + r'\s*\{', text)
+                      if not m:
+                          break
+                      i = text.index('{', m.start())
+                      depth = 0
+                      j = i
+                      while j < len(text):
+                          if text[j] == '{':
+                              depth += 1
+                          elif text[j] == '}':
+                              depth -= 1
+                              if depth == 0:
+                                  break
+                          j += 1
+                      text = text[:m.start()] + text[j + 1:]
+              return text
+
+          for f in glob.glob('**/*.gradle', recursive=True):
+              s = open(f, encoding='utf-8').read()
+              o = s
+              s = strip_blocks(s, ['artifactory', 'bintray'])
+              s = '\n'.join(l for l in s.split('\n')
+                            if 'jfrog' not in l.lower() and 'bintray' not in l.lower()
+                            and 'artifactory' not in l.lower())
+              s = s.replace('jcenter()', 'mavenCentral()')
+              if s != o:
+                  open(f, 'w', encoding='utf-8').write(s)
+                  print('modifie :', f)
+          PY
+          echo "=== build.gradle racine apres modification ==="
+          cat build.gradle
+
       - name: Installer SDK / NDK
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
             "platforms;android-29" "build-tools;29.0.3" "ndk;21.4.7075529" "cmake;3.10.2.4988404"
+
       - name: Compiler l'AAR
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --stacktrace
+          ./gradlew assembleRelease --stacktrace --no-daemon
+
       - uses: actions/upload-artifact@v4
         with:
           name: omri-usb-aar
